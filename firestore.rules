@@ -1,0 +1,54 @@
+rules_version = '2';
+
+// PlaceHold Firestore 보안 규칙
+// - users/{uid}: 본인만 (장소·설정·전체 기록)
+// - profiles/{uid}: 본인 + 서로 수락한 친구만 읽기 (닉네임, 공유한 날짜별 집중 시간)
+// - codes/{code}: 로그인한 사람이 코드를 정확히 알 때만 하나씩 조회
+// - friendships/{a_b}: 두 사람만. 요청은 보낸 사람이, 수락은 받은 사람만
+// - 그 밖의 모든 경로는 막는다.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function me() { return request.auth.uid; }
+    function pair(a, b) { return a < b ? a + '_' + b : b + '_' + a; }
+    function friends(other) {
+      let path = /databases/$(database)/documents/friendships/$(pair(me(), other));
+      return exists(path) && get(path).data.accepted == true;
+    }
+
+    match /users/{uid} {
+      allow read, write: if request.auth != null && me() == uid;
+    }
+
+    match /profiles/{uid} {
+      allow get: if request.auth != null && (me() == uid || friends(uid));
+      allow create, update: if request.auth != null && me() == uid
+        && request.resource.data.keys().hasOnly(['nickname', 'code', 'sharing', 'days'])
+        && request.resource.data.nickname is string
+        && request.resource.data.nickname.size() > 0 && request.resource.data.nickname.size() <= 12;
+      allow delete: if request.auth != null && me() == uid;
+    }
+
+    match /codes/{code} {
+      allow get: if request.auth != null;
+      allow create: if request.auth != null && code.size() == 8
+        && request.resource.data.keys().hasOnly(['uid', 'nickname']) && request.resource.data.uid == me();
+      allow delete: if request.auth != null && resource.data.uid == me();
+    }
+
+    match /friendships/{id} {
+      allow get: if request.auth != null && me() in id.split('_');
+      allow list: if request.auth != null && me() in resource.data.users;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['users', 'from', 'accepted', 'names'])
+        && request.resource.data.users.size() == 2
+        && request.resource.data.users[0] < request.resource.data.users[1]
+        && id == request.resource.data.users[0] + '_' + request.resource.data.users[1]
+        && me() in request.resource.data.users
+        && request.resource.data.from == me() && request.resource.data.accepted == false;
+      allow update: if request.auth != null && me() in resource.data.users && resource.data.from != me()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accepted'])
+        && request.resource.data.accepted == true;
+      allow delete: if request.auth != null && me() in resource.data.users;
+    }
+  }
+}

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 4x2칸. 30분은 시스템이 허용하는 가장 짧은 주기 -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:initialLayout="@layout/focus_widget" android:minWidth="250dp" android:minHeight="110dp"
+    android:resizeMode="horizontal|vertical" android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen" />

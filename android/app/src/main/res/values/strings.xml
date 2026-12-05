@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility_label">PlaceHold 앱 잠금</string>
+    <string name="accessibility_description">등록한 장소 안에서 선택한 앱이 열리면 잠금 화면을 보여 줍니다. 어떤 앱이 열렸는지만 확인하고, 화면 내용은 읽지 않습니다.</string>
+    <string name="widget_label">집중 기록</string>
+    <string name="widget_today">오늘 집중</string>
+    <string name="widget_grid">최근 5주 집중 기록</string>
+</resources>
