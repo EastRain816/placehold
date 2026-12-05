@@ -33,6 +33,7 @@ object Notifier {
         FocusWidget.update(app) // 홈 화면 위젯도 같은 시점에 갱신
         val store = Store(app)
         val place = store.activePlace
+        FocusCheckReceiver.sync(app, inside = place != null) // 장소 안에 있는 동안만 30분마다 확인
         val nm = NotificationManagerCompat.from(app)
         if (place == null || !store.notificationsEnabled || !canPost(app)) {
             nm.cancel(NOTIFICATION_ID)

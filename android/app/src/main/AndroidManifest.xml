@@ -74,6 +74,9 @@
         <!-- Android 14+: 고정 알림을 밀어서 지웠을 때 (장소 안이면 다시 띄운다) -->
         <receiver android:name=".NotificationDismissReceiver" android:exported="false" />
 
+        <!-- 장소 안에 있는 동안 30분마다 위치 확인 -->
+        <receiver android:name=".FocusCheckReceiver" android:exported="false" />
+
         <!-- 홈 화면 위젯 -->
         <receiver android:name=".FocusWidget" android:exported="false" android:label="@string/widget_label">
             <intent-filter>

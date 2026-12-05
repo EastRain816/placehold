@@ -58,4 +58,5 @@ dependencies {
     // 지오펜싱 / 현재 위치 (Google Play 서비스)
     implementation("com.google.android.gms:play-services-location:21.3.0")
     implementation("androidx.core:core-ktx:1.15.0")
+    testImplementation("junit:junit:4.13.2")
 }

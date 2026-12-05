@@ -119,14 +119,21 @@ object GeofenceManager {
         currentLocation(app) { loc ->
             val store = Store(app)
             if (loc == null) { done(mapOf("ok" to false)); return@currentLocation }
-            val inside = store.places.filter { it.enabled }.firstOrNull { p ->
+            fun where(p: Place): FocusRules.Where {
                 val d = FloatArray(1)
                 Location.distanceBetween(loc.latitude, loc.longitude, p.lat, p.lng, d)
-                d[0] <= p.radius
+                return FocusRules.where(d[0], loc.accuracy, p.radius)
             }
+            val enabled = store.places.filter { it.enabled }
+            val inside = enabled.firstOrNull { where(it) == FocusRules.Where.INSIDE }
+            val active = enabled.firstOrNull { it.id == store.activePlaceId }
             if (!store.isSimulated) {
-                if (inside != null) store.enterPlace(inside.id)
-                else if (store.activePlaceId != null) store.exitPlace()
+                when {
+                    inside != null -> store.enterPlace(inside.id)
+                    // 오차 때문에 애매하면 지금 장소에 그대로 있는 것으로 본다
+                    active != null && where(active) == FocusRules.Where.UNSURE -> store.confirmInside()
+                    store.activePlaceId != null -> store.exitPlace()
+                }
             }
             Notifier.sync(app) // 앱을 열 때마다 알림 상태를 지금 상태에 맞춘다
             done(mapOf(

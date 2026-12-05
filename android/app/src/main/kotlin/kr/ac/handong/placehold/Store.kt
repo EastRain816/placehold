@@ -103,6 +103,7 @@ class Store(context: Context) {
         prefs.edit()
             .putString(KEY_ACTIVE, id)
             .putLong(KEY_ENTERED_AT, System.currentTimeMillis())
+            .putLong(KEY_CONFIRMED_AT, System.currentTimeMillis())
             .putBoolean(KEY_SIMULATED, simulated)
             .remove(KEY_PAUSED_UNTIL)
             .apply()
@@ -112,7 +113,7 @@ class Store(context: Context) {
     fun exitPlace(id: String? = null) {
         if (id != null && activePlaceId != id) return
         accumulateFocus()
-        prefs.edit().remove(KEY_ACTIVE).remove(KEY_ENTERED_AT).remove(KEY_SIMULATED)
+        prefs.edit().remove(KEY_ACTIVE).remove(KEY_ENTERED_AT).remove(KEY_CONFIRMED_AT).remove(KEY_SIMULATED)
             .remove(KEY_PAUSED_UNTIL).apply()
         Notifier.sync(ctx) // 장소를 벗어나면 알림 제거
     }
@@ -164,17 +165,17 @@ class Store(context: Context) {
         val id = activePlaceId ?: return
         val entered = prefs.getLong(KEY_ENTERED_AT, 0L)
         if (entered == 0L || isPaused) return
-        FocusLog.get(ctx).add(id, places.firstOrNull { it.id == id }?.name ?: "", entered, capEnd(entered, until))
+        FocusLog.get(ctx).add(id, places.firstOrNull { it.id == id }?.name ?: "", entered, liveEnd(entered, until))
         prefs.edit().putLong(KEY_ENTERED_AT, System.currentTimeMillis()).apply()
     }
 
-    /** 이탈을 놓친 채 며칠씩 쌓이지 않도록, 확인 없이 이어진 한 구간은 최대 16시간까지만 인정한다 */
-    private fun capEnd(start: Long, end: Long) = minOf(end, start + MAX_SESSION_MS)
+    /** 진행 중인 구간을 어디까지 인정할지 (FocusRules: 마지막 확인 후 12시간까지) */
+    private fun liveEnd(entered: Long, now: Long) =
+        FocusRules.liveEnd(entered, prefs.getLong(KEY_CONFIRMED_AT, 0L), now)
 
-    /** 장소 안에 있는 것이 다시 확인됨: 한도를 넘긴 구간을 끊고 지금부터 새로 센다 */
-    private fun confirmInside() {
-        val entered = prefs.getLong(KEY_ENTERED_AT, 0L)
-        if (entered > 0L && System.currentTimeMillis() - entered > MAX_SESSION_MS) accumulateFocus()
+    /** 장소 안에 있는 것이 다시 확인됨. 구간은 끊지 않고 이어서 센다. */
+    fun confirmInside() {
+        if (activePlaceId != null) prefs.edit().putLong(KEY_CONFIRMED_AT, System.currentTimeMillis()).apply()
     }
 
     /** 휴대폰이 켜져 있다는 표시 (접근성 이벤트 때마다, 1분에 한 번만 저장) */
@@ -204,7 +205,7 @@ class Store(context: Context) {
         val list = FocusLog.get(ctx).since(since).toMutableList()
         val entered = prefs.getLong(KEY_ENTERED_AT, 0L)
         if (activePlaceId != null && entered > 0L && !isPaused) {
-            val end = capEnd(entered, System.currentTimeMillis())
+            val end = liveEnd(entered, System.currentTimeMillis())
             if (end > entered && end > since) list += entered to end
         }
         return list
@@ -307,7 +308,7 @@ class Store(context: Context) {
         private const val KEY_FOCUS_MIGRATED = "focus_migrated"
         private const val KEY_HEARTBEAT = "heartbeat"
         private const val KEY_BEAT_BEFORE_BOOT = "beat_before_boot"
-        private const val MAX_SESSION_MS = 16 * 60 * 60 * 1000L
+        private const val KEY_CONFIRMED_AT = "confirmed_at"
         private const val KEY_OPEN_COUNT = "open_count"
         private const val KEY_NOTI = "notifications"
         private const val KEY_ONBOARDING = "onboarding_done"
